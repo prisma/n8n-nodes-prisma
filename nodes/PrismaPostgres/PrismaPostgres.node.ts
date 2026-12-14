@@ -23,7 +23,6 @@ import {
 import type { TableInfo } from './rows';
 import { queryOperations, rowOperations, sqlFields } from './sqlDescriptions';
 
-const MANAGEMENT_RESOURCES = ['workspace', 'project', 'database', 'connection'];
 const DATABASE_RESOURCES = ['row', 'query'];
 
 const READY_POLL_INTERVAL_MS = 2000;
@@ -201,12 +200,12 @@ export class PrismaPostgres implements INodeType {
 			{
 				name: 'prismaApi',
 				required: true,
-				displayOptions: { show: { resource: MANAGEMENT_RESOURCES } },
+				displayOptions: { show: { resource: ['workspace', 'project', 'database', 'connection'] } },
 			},
 			{
 				name: 'prismaPostgresDatabaseApi',
 				required: true,
-				displayOptions: { show: { resource: DATABASE_RESOURCES } },
+				displayOptions: { show: { resource: ['row', 'query'] } },
 			},
 		],
 		properties: [resource, ...operations, rowOperations, queryOperations, ...fields, ...sqlFields],

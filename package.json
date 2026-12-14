@@ -1,6 +1,6 @@
 {
 	"name": "@prisma/n8n-nodes-prisma",
-	"version": "0.2.1",
+	"version": "0.2.2",
 	"description": "n8n community node for Prisma Postgres: read and change rows, run SQL with parameters, and manage projects, databases and connections",
 	"license": "MIT",
 	"homepage": "https://github.com/prisma/n8n-nodes-prisma#readme",
