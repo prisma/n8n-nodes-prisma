@@ -358,7 +358,7 @@ export const sqlFields: INodeProperties[] = [
 		placeholder: 'e.g. UPDATE orders SET status = $1 WHERE order_number = $2 RETURNING *',
 		description:
 			'One SQL statement. Write $1, $2 and so on where values go, and set the values under Query Parameters. Values in parameters can never change the statement.',
-		hint: 'Put values in Query Parameters, not in the query text. Expressions in the query text are refused unless you turn on Allow Expressions in Query.',
+		hint: 'Put values in Query Parameters. Expressions in the query text are refused unless Allow Expressions in Query is on.',
 		displayOptions: { show: { resource: ['query'], operation: ['execute'] } },
 	},
 	{

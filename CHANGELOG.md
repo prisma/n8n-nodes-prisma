@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- The hint under the **SQL Query** field is shorter, so it fits n8n's 120-character limit for verified nodes. The node works the same.
+
 ## 0.2.0
 
 - The new **Row** resource reads, inserts, updates, upserts, and deletes rows in a table without SQL. Tables and columns can be picked from lists, and input fields are mapped to columns automatically.
