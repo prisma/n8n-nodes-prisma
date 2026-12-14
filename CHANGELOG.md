@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- The two credentials are now declared in a way n8n's package scanner can check, so it can confirm the node only ever uses one of them at a time. The node works the same: management resources use the Prisma API credential, and **Row** and **SQL Query** use the Prisma Postgres Database API credential.
+
 ## 0.2.1
 
 - The hint under the **SQL Query** field is shorter, so it fits n8n's 120-character limit for verified nodes. The node works the same.
