@@ -14,6 +14,17 @@ import type { EndpointType } from './connection';
 import { redactSecrets, toConnectionDetails } from './connection';
 import { fields, operations, resource } from './descriptions';
 import { PAGE_SIZE, prismaApiRequest, prismaApiRequestAllItems } from './transport';
+import {
+	executeDatabaseOperation,
+	getColumnOptions,
+	searchSchemas,
+	searchTables,
+} from './database';
+import type { TableInfo } from './rows';
+import { queryOperations, rowOperations, sqlFields } from './sqlDescriptions';
+
+const MANAGEMENT_RESOURCES = ['workspace', 'project', 'database', 'connection'];
+const DATABASE_RESOURCES = ['row', 'query'];
 
 const READY_POLL_INTERVAL_MS = 2000;
 const READY_TIMEOUT_MS = 120_000;
@@ -178,7 +189,8 @@ export class PrismaPostgres implements INodeType {
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Create and manage Prisma Postgres databases and their connections',
+		description:
+			'Read and change rows in Prisma Postgres, run SQL, and manage databases and their connections',
 		defaults: {
 			name: 'Prisma Postgres',
 		},
@@ -189,9 +201,15 @@ export class PrismaPostgres implements INodeType {
 			{
 				name: 'prismaApi',
 				required: true,
+				displayOptions: { show: { resource: MANAGEMENT_RESOURCES } },
+			},
+			{
+				name: 'prismaPostgresDatabaseApi',
+				required: true,
+				displayOptions: { show: { resource: DATABASE_RESOURCES } },
 			},
 		],
-		properties: [resource, ...operations, ...fields],
+		properties: [resource, ...operations, rowOperations, queryOperations, ...fields, ...sqlFields],
 	};
 
 	methods = {
@@ -222,6 +240,18 @@ export class PrismaPostgres implements INodeType {
 					paginationToken,
 				);
 			},
+			async searchSchemas(
+				this: ILoadOptionsFunctions,
+				filter?: string,
+			): Promise<INodeListSearchResult> {
+				return await searchSchemas(this, filter);
+			},
+			async searchTables(
+				this: ILoadOptionsFunctions,
+				filter?: string,
+			): Promise<INodeListSearchResult> {
+				return await searchTables(this, filter);
+			},
 			async searchDatabases(
 				this: ILoadOptionsFunctions,
 				filter?: string,
@@ -242,6 +272,9 @@ export class PrismaPostgres implements INodeType {
 			},
 		},
 		loadOptions: {
+			async getColumns(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+				return await getColumnOptions(this);
+			},
 			async getRegions(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
 				return await loadRegions(this);
 			},
@@ -261,6 +294,8 @@ export class PrismaPostgres implements INodeType {
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const items = this.getInputData();
 		const returnData: INodeExecutionData[] = [];
+		// Table columns, read once per run and shared by all items
+		const tables = new Map<string, TableInfo>();
 
 		for (let i = 0; i < items.length; i++) {
 			try {
@@ -275,7 +310,16 @@ export class PrismaPostgres implements INodeType {
 						? undefined
 						: (this.getNodeParameter('limit', i, 50) as number);
 
-				if (resourceName === 'workspace' && operation === 'get') {
+				if (DATABASE_RESOURCES.includes(resourceName)) {
+					result = await executeDatabaseOperation(
+						this,
+						resourceName,
+						operation,
+						items[i].json,
+						i,
+						tables,
+					);
+				} else if (resourceName === 'workspace' && operation === 'get') {
 					const id = locatorId('workspaceId', 'workspace');
 					result = unwrap(
 						await prismaApiRequest.call(this, 'GET', `/workspaces/${id}`, undefined, undefined, i),
