@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- The new **Row** resource reads, inserts, updates, upserts, and deletes rows in a table without SQL. Tables and columns can be picked from lists, and input fields are mapped to columns automatically.
+- The new **SQL Query** resource runs one SQL statement with `$1`, `$2` query parameters.
+- Both use the new **Prisma Postgres Database API** credential, which holds a database connection string and only sends it to hosts under `prisma.io`.
+- Both are built to make SQL injection hard: values are always bound parameters, table and column names are checked against the database and quoted, expressions in the query text are refused unless you allow them, a query can hold only one statement, and **Update** and **Delete** need a condition.
+
 ## 0.1.3
 
 - The package author is now the maintainer who submits the node to n8n for verification, so that n8n can confirm ownership of the package. The node itself is unchanged.

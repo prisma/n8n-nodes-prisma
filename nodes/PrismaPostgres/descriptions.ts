@@ -117,6 +117,8 @@ export const resource: INodeProperties = {
 		{ name: 'Connection', value: 'connection' },
 		{ name: 'Database', value: 'database' },
 		{ name: 'Project', value: 'project' },
+		{ name: 'Row', value: 'row' },
+		{ name: 'SQL Query', value: 'query' },
 		{ name: 'Workspace', value: 'workspace' },
 	],
 	default: 'database',

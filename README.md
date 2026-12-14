@@ -1,10 +1,10 @@
 # @prisma/n8n-nodes-prisma
 
-Create and manage [Prisma Postgres](https://www.prisma.io/postgres) databases from your [n8n](https://n8n.io) workflows.
+Read and change data in [Prisma Postgres](https://www.prisma.io/postgres), and create and manage its databases, from your [n8n](https://n8n.io) workflows.
 
 Many n8n workflows need somewhere to keep data, whether that is the context an AI agent looks up, the documents behind a knowledge base, or the records of a new customer. This community node lets a workflow create that database on its own, so you never have to leave n8n to set one up.
 
-Once the database exists, you work with it through the nodes n8n already has: the Postgres node runs your SQL, and the Postgres PGVector Store node stores and searches embeddings.
+Once the database exists, the same node reads, inserts, updates, and deletes rows, and runs your own SQL with parameters. The Postgres PGVector Store node stores and searches embeddings.
 
 ## What you can build
 
@@ -36,7 +36,22 @@ n8n Cloud only offers verified community nodes, and this package has not been su
 
 ## Credentials
 
-The node connects to your Prisma account with a service token, which you create in Prisma Console and store in an n8n credential.
+The node uses one of two credentials, depending on the resource:
+
+- **Prisma Postgres Database API** is for the **Row** and **SQL Query** resources. It holds the connection string of one database.
+- **Prisma API** is for the **Workspace**, **Project**, **Database**, and **Connection** resources. It holds a service token for your workspace.
+
+### Prisma Postgres Database API
+
+1. In [Prisma Console](https://console.prisma.io), open your database and select **Connect** to create a connection string. You can also create one with **Connection > Create** in this node.
+2. In n8n, create a **Prisma Postgres Database API** credential and paste the direct connection string, which looks like `postgres://USER:PASSWORD@db.prisma.io:5432/postgres?sslmode=require`.
+3. Select **Test** to check that it works.
+
+The credential only sends the connection string to hosts under `prisma.io`. To connect to any other Postgres database, use n8n's built-in Postgres node.
+
+### Prisma API
+
+The management resources connect to your Prisma account with a service token, which you create in Prisma Console and store in an n8n credential.
 
 1. Open [Prisma Console](https://console.prisma.io) and select your workspace.
 2. Go to **Settings > Service Tokens** and create a token.
@@ -86,14 +101,58 @@ Keep in mind that the output of step 3 contains a password and that n8n keeps no
 
 If you would rather start from a ready-made workflow, you can import these steps from the [create a database example](examples/1-create-database.json).
 
+## Read and change rows
+
+The **Row** resource works on one table without any SQL. Pick the schema and table from the lists, and the node reads the table's columns so you can choose them from dropdowns too.
+
+| Operation        | What it does                                                                                          |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| Get Many         | Returns the rows that match your conditions, with optional sorting, a limit, and a choice of columns. |
+| Insert           | Inserts one row for each input item.                                                                  |
+| Update           | Changes the rows that match your conditions.                                                          |
+| Create or Update | Inserts a row, or updates the existing row with the same key columns (an upsert).                     |
+| Delete           | Deletes the rows that match your conditions.                                                          |
+
+By default, **Insert**, **Update**, and **Create or Update** take each input field whose name matches a column and skip the rest, so an item like `{ "email": "ada@example.com", "status": "active" }` fills the `email` and `status` columns. **Update** never changes the primary key it matches on. Switch **Columns to Send** to **Define Below** to set each value in the node instead.
+
+To update one record from the incoming item, add a condition such as `email` **Equal** `{{ $json.email }}`. **Update** and **Delete** refuse to run without a condition, so a missing condition can never change the whole table. These operations output the changed rows; turn off **Return Changed Rows** to get the number of changed rows instead.
+
+## Run your own SQL
+
+The **SQL Query** resource runs one statement. Write `$1`, `$2`, and so on where values go, and set the values under **Query Parameters**:
+
+```sql
+UPDATE orders SET status = $1 WHERE order_number = $2 RETURNING *
+```
+
+with **Query Parameters** set to `{{ $json.status }}` and `{{ $json.orderNumber }}`. A parameter holding an array of plain values is sent as a Postgres array, so `WHERE id = ANY($1)` works with `{{ $json.ids }}`.
+
+Statements that return rows output one item per row; other statements output `{ "success": true }`.
+
+## How the node prevents SQL injection
+
+Data from forms, emails, webhooks, or an AI model can contain SQL. The node never writes such values into the SQL text:
+
+- **Values are bound parameters.** Every value in **Row** operations and every **Query Parameter** travels to Postgres apart from the statement, so a value like `x' OR '1'='1` is only ever compared as text.
+- **Table and column names are checked.** The node reads the table's columns from the database and refuses any name that is not one of them, and then quotes the names it uses. Operators and sort directions come from fixed lists.
+- **Expressions in the query text are refused.** `WHERE name = '{{ $json.name }}'` stops with an error that points you to **Query Parameters**. If an expression in the query text only ever holds values you control, turn on **Allow Expressions in Query** under **Options**.
+- **One statement per run.** The node refuses SQL that contains a second statement, such as `SELECT 1; DROP TABLE users`.
+- **No accidental full-table changes.** **Update** and **Delete** need at least one condition.
+
+When the node is used as a tool by an AI agent, the **Row** operations are the safer choice, because the model only fills in values. An agent that writes whole queries can run any single statement the connection is allowed to run, so give such agents a connection whose database user can only do what you intend.
+
 ## Operations
 
-| Resource   | Operations                    |
-| ---------- | ----------------------------- |
-| Workspace  | Get, Get Many                 |
-| Project    | Create, Get, Get Many, Delete |
-| Database   | Create, Get, Get Many, Delete |
-| Connection | Create, Get Many, Delete      |
+| Resource   | Operations                                         |
+| ---------- | -------------------------------------------------- |
+| Row        | Get Many, Insert, Update, Create or Update, Delete |
+| SQL Query  | Execute                                            |
+| Workspace  | Get, Get Many                                      |
+| Project    | Create, Get, Get Many, Delete                      |
+| Database   | Create, Get, Get Many, Delete                      |
+| Connection | Create, Get Many, Delete                           |
+
+**Row** and **SQL Query** are described in [Read and change rows](#read-and-change-rows) and [Run your own SQL](#run-your-own-sql). The rest of this section is about the management resources.
 
 Both **Project: Create** and **Database: Create** wait until the database is ready and accepts connections, so the next node in your workflow can use it right away. A new database needs a few seconds before its direct endpoint accepts connections, which is why these two operations take at least 5 seconds. If you turn off **Wait Until Ready**, turn on **Retry On Fail** for the first query that follows. Wherever an operation asks for a project or a database, you can either pick it from a searchable list or set it with an expression.
 
@@ -254,7 +313,7 @@ A Postgres node with this credential connects to whichever database the incoming
 
 ## Keeping secrets safe
 
-Your service token is stored in n8n's encrypted credential store, and the node sends it only to `https://api.prisma.io` and never includes it in output or error messages.
+Your service token is stored in n8n's encrypted credential store, and the node sends it only to `https://api.prisma.io` and never includes it in output or error messages. The database connection string is stored the same way and is only sent to hosts under `prisma.io`.
 
 Database passwords appear in the output of **Connection > Create**, because you need them to connect. Since n8n keeps that output in the execution history, where anyone with access to the workflow can read it, you should delete the execution after you have saved the credential or turn off saving of successful executions in the workflow settings.
 
@@ -276,6 +335,10 @@ The table below lists the messages you are most likely to run into, along with w
 | The Postgres node cannot connect                 | Make sure **SSL** is set to **Require** in the Postgres credential, and then check the host, user, and password.                                                                                        |
 | `expected N dimensions, not M`                   | The `embedding` column does not fit your embedding model, so adjust it as described in [Match the table to your embedding model](#match-the-table-to-your-embedding-model).                             |
 | `type "vector" does not exist`                   | The pgvector extension is not enabled in this database yet, which you can fix by running `CREATE EXTENSION IF NOT EXISTS vector;` in a Postgres node.                                                   |
+| Prisma Postgres refused the connection string    | The connection string is incomplete or its connection was deleted, so copy it again from Prisma Console or create a new connection.                                                                     |
+| The query text contains an expression            | Move the `{{ }}` values into **Query Parameters** and write `$1`, `$2` in the query, as described in [Run your own SQL](#run-your-own-sql).                                                             |
+| The query contains more than one statement       | Each run executes one statement, so split the statements across several **SQL Query** nodes.                                                                                                            |
+| The table has no column named ...                | The column name is not in the table, so pick it from the list, or check the spelling of the input field when columns are mapped automatically.                                                          |
 | A dropdown is empty                              | The workspace has no projects or databases yet, so create one with **Project > Create** first.                                                                                                          |
 
 ## Limitations
@@ -287,7 +350,7 @@ The table below lists the messages you are most likely to run into, along with w
 
 ## Compatibility
 
-The node was tested with n8n 2.47.4, and the package has no runtime dependencies.
+The management resources were tested with n8n 2.47.4 and the **Row** and **SQL Query** resources with n8n 2.50.11. The package has no runtime dependencies: it talks to Prisma Postgres over HTTPS with the same protocol as [`@prisma/ppg`](https://www.npmjs.com/package/@prisma/ppg).
 
 ## Contributing
 

@@ -49,12 +49,29 @@ describe('node description', () => {
 				'connection:create',
 				'connection:delete',
 				'connection:getAll',
+				'row:delete',
+				'row:getAll',
+				'row:insert',
+				'row:update',
+				'row:upsert',
+				'query:execute',
 			].sort(),
 		);
 	});
 
-	it('requires the Prisma credential', () => {
-		expect(node.description.credentials).toEqual([{ name: 'prismaApi', required: true }]);
+	it('uses the API credential for management and the database credential for rows and SQL', () => {
+		expect(node.description.credentials).toEqual([
+			{
+				name: 'prismaApi',
+				required: true,
+				displayOptions: { show: { resource: ['workspace', 'project', 'database', 'connection'] } },
+			},
+			{
+				name: 'prismaPostgresDatabaseApi',
+				required: true,
+				displayOptions: { show: { resource: ['row', 'query'] } },
+			},
+		]);
 	});
 });
 

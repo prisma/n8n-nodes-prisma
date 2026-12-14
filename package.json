@@ -1,7 +1,7 @@
 {
 	"name": "@prisma/n8n-nodes-prisma",
-	"version": "0.1.3",
-	"description": "n8n community node for Prisma Postgres: create and manage projects, databases and connections from n8n workflows",
+	"version": "0.2.0",
+	"description": "n8n community node for Prisma Postgres: read and change rows, run SQL with parameters, and manage projects, databases and connections",
 	"license": "MIT",
 	"homepage": "https://github.com/prisma/n8n-nodes-prisma#readme",
 	"keywords": [
@@ -47,7 +47,8 @@
 		"n8nNodesApiVersion": 1,
 		"strict": true,
 		"credentials": [
-			"dist/credentials/PrismaApi.credentials.js"
+			"dist/credentials/PrismaApi.credentials.js",
+			"dist/credentials/PrismaPostgresDatabaseApi.credentials.js"
 		],
 		"nodes": [
 			"dist/nodes/PrismaPostgres/PrismaPostgres.node.js"
